@@ -171,6 +171,52 @@ def test_metadata_sync_import_warning():
     assert report.suggestions[0].startswith("A user in this metadata version has an avatar")
 
 
+def test_metadata_sync_uploaded_documents():
+    # ATOMIC version with documents uploaded as files on the central server,
+    # which point to file resources that don't exist in the instance
+    repository = get_repo(folder="metadata-synchronization-uploaded-documents")
+    reports = repository.get().items
+
+    assert len(reports) == 1
+    report = reports[0]
+    assert report.type == "metadata"
+    assert report.success is False
+    assert len(report.errors) == 18
+    assert report.errors[0] == (
+        'version="Version_26" error_code="E4015" message="Property `url` refers to an object that'
+        + ' does not exist, could not find `SOAQmeKYOWq`"'
+    )
+    # All errors are for the same version, so they share the suggestion
+    assert len(report.suggestions) == 1
+    assert report.suggestions[0].startswith(
+        "Metadata version Version_26 includes documents uploaded as files"
+    )
+
+
+def test_metadata_sync_category_combo_proxy():
+    # The version is imported, but DHIS2 fails right after the commit, when it audits a
+    # visualization that uses data elements with Details disaggregation
+    repository = get_repo(folder="metadata-synchronization-category-combo-proxy")
+    reports = repository.get().items
+
+    assert len(reports) == 1
+    report = reports[0]
+    assert report.type == "metadata"
+    assert report.success is False
+    assert_datetime_equals(report.start, datetime(2026, 11, 18, 10, 0, 38))
+    assert_datetime_equals(report.end, datetime(2026, 11, 18, 10, 1, 39))
+    assert report.errors == [
+        "Caused by: org.hibernate.HibernateException: Unable to perform"
+        + " afterTransactionCompletion callback: could not initialize proxy"
+        + " [org.hisp.dhis.category.CategoryCombo#358962] - no Session",
+        "Caused by: org.hibernate.LazyInitializationException: could not initialize proxy"
+        + " [org.hisp.dhis.category.CategoryCombo#358962] - no Session",
+    ]
+    # Both errors match the same suggestion
+    assert len(report.suggestions) == 1
+    assert "(internal id 358962)" in report.suggestions[0]
+
+
 def test_suggestions_reference_existing_scripts():
     with open(suggestions_path) as file:
         mappings = json.load(file)["mappings"]
