@@ -4,7 +4,7 @@ set -e -u -o pipefail
 # This script automates the setup of the d2-sync-report tool for a Debian/Ubuntu system.
 #
 # Tasks performed:
-#  - Install the tool from sources
+#  - Install the tool from sources into a d2-sync-report folder owned by the dhis2 user
 #  - Set up a Python virtual environment and installs dependencies
 #  - Create/refresh an API token for DHIS2
 #  - Configure a cron job to run the report daily at 07:30 as the dhis2 user
@@ -13,10 +13,14 @@ set -e -u -o pipefail
 #
 #   # DHIS2_URL=http://localhost:8080 DHIS2_AUTH='USER:PASS' LOGS_FOLDER_PATH=/path/to/dhis2/config/logs \
 #   #   NOTIFY_USER_GROUP='Some Group' bash d2-sync-report-setup.sh
+#
+# Run the setup script from a directory the dhis2 user can access.
 
 folder="d2-sync-report"
+: "${DHIS2_URL:?Set DHIS2_URL to the DHIS2 base URL}"
+: "${DHIS2_AUTH:?Set DHIS2_AUTH to USER:PASS}"
 logs_folder_path="${LOGS_FOLDER_PATH:?Set LOGS_FOLDER_PATH to the DHIS2 logs folder path}"
-notify_user_group="${NOTIFY_USER_GROUP:-Some Group}"
+notify_user_group="${NOTIFY_USER_GROUP:?Set NOTIFY_USER_GROUP to the user group to send the report to}"
 
 debug() {
     echo "DEBUG: $*" 1>&2
@@ -34,6 +38,8 @@ install_cron() {
     line=$(echo "$template" | sources=$sources token=$token DHIS2_URL=$DHIS2_URL logs_folder_path=$logs_folder_path notify_user_group=$notify_user_group envsubst)
 
     touch "$file"
+    # root only as it holds an API token
+    chmod 600 "$file"
 
     # Remove any existing lines containing d2-sync-report
     sed -i '/d2-sync-report/d' "$file"
@@ -54,10 +60,10 @@ install_from_sources() {
     apt_install jq pip git curl gettext-base moreutils python3-venv
 
     rm -rf "$folder"
-    git clone https://github.com/EyeSeeTea/d2-sync-report
+    git clone https://github.com/EyeSeeTea/d2-sync-report "$folder"
 
     (
-        cd $folder
+        cd "$folder"
         python3 -m venv .venv
 
         .venv/bin/pip install --upgrade pip
@@ -65,6 +71,9 @@ install_from_sources() {
         .venv/bin/pip install -e .
         .venv/bin/d2-sync-report --help # just to make sure it works
     )
+
+    # The cron job runs the tool as dhis2, which writes its cache inside the folder
+    chown -R dhis2:dhis2 "$folder"
 }
 
 curl_d2() {
@@ -89,9 +98,9 @@ create_api_token() {
 }
 
 setup() {
-    local token sources
+    local token
 
-    # install_from_sources
+    install_from_sources
     token=$(create_api_token)
     install_cron "$token"
 }
