@@ -4,7 +4,7 @@ set -e -u -o pipefail
 # This script automates the setup of the d2-sync-report tool for a Debian/Ubuntu system.
 #
 # Tasks performed:
-#  - Install the tool from sources into a d2-sync-report folder owned by the dhis2 user
+#  - Install the tool from sources into the /opt/d2-sync-report folder owned by the dhis2 user
 #  - Set up a Python virtual environment and installs dependencies
 #  - Create/refresh an API token for DHIS2
 #  - Configure a cron job to run the report daily at 07:30 as the dhis2 user
@@ -13,10 +13,8 @@ set -e -u -o pipefail
 #
 #   # DHIS2_URL=http://localhost:8080 DHIS2_AUTH='USER:PASS' LOGS_FOLDER_PATH=/path/to/dhis2/config/logs \
 #   #   NOTIFY_USER_GROUP='Some Group' bash d2-sync-report-setup.sh
-#
-# Run the setup script from a directory the dhis2 user can access.
 
-folder="d2-sync-report"
+folder="/opt/d2-sync-report"
 : "${DHIS2_URL:?Set DHIS2_URL to the DHIS2 base URL}"
 : "${DHIS2_AUTH:?Set DHIS2_AUTH to USER:PASS}"
 logs_folder_path="${LOGS_FOLDER_PATH:?Set LOGS_FOLDER_PATH to the DHIS2 logs folder path}"
@@ -31,7 +29,7 @@ install_cron() {
     local sources line
     debug "Installing cron job"
 
-    sources=$(realpath "$folder")
+    sources=$folder
     file="/etc/cron.d/d2-sync-report"
     # shellcheck disable=SC2016
     template='30 07  * * *  dhis2  chronic $sources/.venv/bin/d2-sync-report --logs-folder-path "$logs_folder_path" --auth "$token" --url "$DHIS2_URL" --notify-user-group "$notify_user_group"'
