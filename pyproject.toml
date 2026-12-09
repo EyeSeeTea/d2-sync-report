@@ -1,6 +1,6 @@
 [project]
 name = "d2-sync-report"
-version = "0.1.2"
+version = "0.1.3"
 description = "A DHIS2 sync status reporter CLI"
 authors = [{ name = "EyeSeeTea", email = "hello@eyeseetea.com" }]
 readme = "README.md"
@@ -53,3 +53,6 @@ prettify = "black d2_sync_report tests {args}"
 test = "pytest {args}"
 test-watch = "ptw --now --patterns '*.py,*.log' tests/ {args}"
 typecheck = "mypy d2_sync_report tests {args}"
+
+[tool.setuptools.package-data]
+"d2_sync_report.data.repositories.resources" = ["*.json", "*.sql"]
